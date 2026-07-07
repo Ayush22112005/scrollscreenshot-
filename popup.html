@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="header">
+    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <rect x="3" y="3" width="18" height="18" rx="2"/>
+      <path d="M3 9h18M9 21V9"/>
+      <path d="M15 15l-3 3-3-3"/>
+    </svg>
+    <h1>Scroll Screenshot</h1>
+  </div>
+  <p>Click below, then hover over any scrollable area on the page and click to capture it fully.</p>
+  <button id="capture-btn">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+      <circle cx="12" cy="12" r="3"/>
+      <path d="M3 9V6a2 2 0 0 1 2-2h3M3 15v3a2 2 0 0 0 2 2h3m8-16h3a2 2 0 0 1 2 2v3m0 8v3a2 2 0 0 1-2 2h-3"/>
+    </svg>
+    Select Scrollable Area
+  </button>
+  <p class="tip">Press <kbd>ESC</kbd> to cancel</p>
+  <script src="popup.js"></script>
+</body>
+</html>

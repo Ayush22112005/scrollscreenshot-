@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "Scroll Screenshot",
+  "version": "1.0.0",
+  "description": "Take a full screenshot of any scrollable element on the page.",
+  "permissions": ["activeTab", "scripting", "tabs"],
+  "host_permissions": ["<all_urls>"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Scroll Screenshot"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}
