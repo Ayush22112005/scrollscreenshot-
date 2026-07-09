@@ -5,6 +5,7 @@
   // ─── State ────────────────────────────────────────────────────────────────
   let isSelecting = false;
   let currentTarget = null;
+  let shouldSyncToServer = false;
 
   // ─── Highlight overlay ────────────────────────────────────────────────────
   const overlay = document.createElement('div');
@@ -109,7 +110,7 @@
     });
   }
 
-  // ─── Stitch strips into one tall image and return a Blob ─────────────────
+  // ─── Stitch strips into one tall image and return Blob, base64, size ─────
   async function stitchStrips(dataUrls) {
     const images = await Promise.all(dataUrls.map(url => new Promise((resolve) => {
       const img = new Image();
@@ -128,7 +129,10 @@
     let y = 0;
     for (const img of images) { ctx.drawImage(img, 0, y); y += img.height; }
 
-    return new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+    const dataUrl = canvas.toDataURL('image/png');
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+    
+    return { blob, dataUrl, width, height: totalHeight };
   }
 
   // ─── Main capture loop ────────────────────────────────────────────────────
@@ -173,22 +177,65 @@
     setScroll(el, savedScroll);
 
     showToast('Stitching image…');
-    const blob = await stitchStrips(strips);
+    const result = await stitchStrips(strips);
+    const blob = result.blob;
+    const dataUrl = result.dataUrl;
 
-    // Download
-    const ts  = new Date().toISOString().replace(/[T:]/g, '-').slice(0, 19);
-    const url = URL.createObjectURL(blob);
-    const a   = document.createElement('a');
-    a.href     = url;
-    a.download = `scroll-screenshot-${ts}.png`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    // Helper to download locally
+    function triggerLocalDownload() {
+      const ts  = new Date().toISOString().replace(/[T:]/g, '-').slice(0, 19);
+      const url = URL.createObjectURL(blob);
+      const a   = document.createElement('a');
+      a.href     = url;
+      a.download = `scroll-screenshot-${ts}.png`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+    }
 
-    hideToast();
-    showToast('Done — screenshot saved!');
-    setTimeout(hideToast, 2500);
+    triggerLocalDownload();
+
+    if (shouldSyncToServer) {
+      showToast('Syncing with dashboard...');
+      try {
+        const data = await new Promise((resolve, reject) => {
+          chrome.runtime.sendMessage({
+            action: 'uploadScreenshot',
+            payload: {
+              imageData: dataUrl,
+              width: result.width,
+              height: result.height,
+              title: document.title || 'Screenshot'
+            }
+          }, (res) => {
+            if (chrome.runtime.lastError) {
+              return reject(new Error(chrome.runtime.lastError.message));
+            }
+            if (res?.error) {
+              return reject(new Error(res.error));
+            }
+            resolve(res.data);
+          });
+        });
+
+        // Attempt to copy shareable URL to clipboard
+        try {
+          await navigator.clipboard.writeText(data.url);
+          showToast('Saved & synced! Share link copied to clipboard.');
+        } catch (clipErr) {
+          showToast('Saved & synced! Link: ' + data.url);
+        }
+      } catch (err) {
+        console.error('Failed to sync with local server:', err);
+        showToast('Sync failed: ' + err.message, true);
+      }
+      setTimeout(hideToast, 3500);
+    } else {
+      hideToast();
+      showToast('Done — screenshot saved!');
+      setTimeout(hideToast, 2500);
+    }
   }
 
   // ─── Selection mode event handlers ───────────────────────────────────────
@@ -242,6 +289,7 @@
     if (msg.action === 'startSelect') {
       isSelecting   = true;
       currentTarget = null;
+      shouldSyncToServer = !!msg.syncToServer;
       document.body.style.cursor = 'crosshair';
       document.addEventListener('mousemove', onMouseMove, true);
       document.addEventListener('click',     onClick,     true);
